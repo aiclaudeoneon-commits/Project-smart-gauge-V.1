@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<title>ECU Monitor RACE (จำลอง)</title>
+<title>ECU Monitor</title>
 <meta name="claude:search" content="แดชบอร์ดรถซิ่งแบบจำลอง ธีมมืดลายคาร์บอน นีออนแดงส้ม มาตรวัดรอบเครื่องใหญ่ ไฟเตือนเปลี่ยนเกียร์ ความเร็ว เกียร์ อุณหภูมิน้ำ คันเร่ง GPS และแบตเตอรี่ชุดจอ ข้อมูลสุ่ม คล้ายหน้าจอรถแข่งหรือเกมแข่งรถ">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&display=swap">
@@ -102,6 +102,9 @@ body{max-width:none;margin:0;padding:8px 14px 8px 80px}
 #s-sys>*{grid-column:1;margin-top:0!important}
 #s-sys>:nth-child(2){grid-column:2;grid-row:1/3}
 body:not(.isadm) #mdl,body:not(.isadm) #plug{display:none}
+body:not(.test) #mode,body:not(.test) #tb{display:none}
+#mdl,#plug{display:none!important}
+.tb{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 /* admin */
 .ab{display:flex;align-items:center;gap:7px;font:700 10px var(--f);letter-spacing:1px;color:var(--mu);background:var(--pn);border:1px solid var(--ln);border-radius:20px;padding:8px 13px;cursor:pointer;transition:color .3s,border-color .3s,box-shadow .3s}
 .ab svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -134,7 +137,7 @@ body:not(.isadm) #mdl,body:not(.isadm) #plug{display:none}
 .sw{display:flex;gap:10px}.sw button{width:32px;height:32px;border-radius:50%;border:2px solid transparent;cursor:pointer}
 .sw button.a{border-color:#fff;box-shadow:0 0 14px currentColor}
 .ag input[type=range]{width:100%;accent-color:var(--hot)}
-#np{background:#0b0e14;border:1px solid var(--ln);color:var(--tx);border-radius:8px;padding:9px;font:700 14px var(--f);width:100%}
+#np,#ws,#gk{background:#0b0e14;border:1px solid var(--ln);color:var(--tx);border-radius:8px;padding:9px;font:700 14px var(--f);width:100%}
 .ag .btn{clip-path:none;border-radius:10px;padding:11px 8px}
 .ag .row{padding:5px 0;font-size:12px}
 </style>
@@ -186,7 +189,7 @@ body:not(.isadm) #mdl,body:not(.isadm) #plug{display:none}
   <div id="gl"></div>
 </div>
 <div class="sec" id="s-map">
-  <canvas class="mp" id="mapc" style="margin-top:6px"></canvas>
+  <div class="mp" id="mapc" style="margin-top:6px"></div>
   <div class="g2">
     <div class="pn"><div class="k">DISTANCE</div><div class="v"><span id="rd">0.00</span><small>KM</small></div></div>
     <div class="pn c"><div class="k">TIME</div><div class="v" id="rt">00:00</div></div>
@@ -200,7 +203,7 @@ body:not(.isadm) #mdl,body:not(.isadm) #plug{display:none}
 </div>
 <div class="sec" id="s-gps">
   <div class="pn" style="margin-top:6px"><div class="k">GPS SPEED</div><div class="v" style="font-size:44px"><span id="gs">0</span><small>KM/H</small></div></div>
-  <div class="pn o" style="margin-top:8px"><div class="k">GPS STATUS · ATGM336H</div><div class="v" id="fx">—</div><div class="sb" id="sb"></div></div>
+  <div class="pn o" style="margin-top:8px"><div class="k">GPS STATUS</div><div class="v" id="fx">—</div><div class="sb" id="sb"></div></div>
   <button class="btn g" id="reacq" style="width:100%;margin-top:8px">RE-ACQUIRE · COLD START</button>
   <div class="g2">
     <div class="pn c"><div class="k">LAT</div><div class="v" style="font-size:16px" id="lat">—</div></div>
@@ -227,7 +230,7 @@ body:not(.isadm) #mdl,body:not(.isadm) #plug{display:none}
   </div>
   <div style="margin-top:10px"><button class="btn" id="mdl" style="width:100%;margin-bottom:8px">MODEL: WAVE 125i</button><button class="btn g" id="plug" style="width:100%">PLUG IN CHARGER</button></div>
 </div>
-<div class="nt">แบบจำลอง · ข้อมูลสุ่ม ไม่ได้อ่านจากรถจริง</div>
+<div class="nt" id="ntx"></div>
 
 <div class="tabs" id="tabs"><button data-t="drive" class="a">DRIVE</button><button data-t="graph">GRAPH</button><button data-t="map">MAP</button><button data-t="gps">GPS</button><button data-t="sys">SYS</button></div>
 
@@ -238,7 +241,9 @@ body:not(.isadm) #mdl,body:not(.isadm) #plug{display:none}
  <div class="ag">
   <section><h3>ธีมสี</h3><div class="sw" id="sw"></div><p>เปลี่ยนสีหลักของหน้าจอ</p></section>
   <section><h3>เรดไลน์</h3><input type="range" id="rl" min="7000" max="10000" step="100"><p id="rv"></p></section>
-  <section><h3>จำลองรถ</h3><button class="btn g" id="a-mdl"></button><button class="btn g" id="a-plug">เสียบ/ถอดสายชาร์จ</button></section>
+  <section><h3>โหมดทดลอง</h3><button class="btn g" id="a-test">เปิดโหมดทดลอง</button><div class="tb" id="tb"><button class="btn g" id="a-idle">IDLE</button><button class="btn g" id="a-cru">CRUISE</button><button class="btn g" id="a-atk">ATTACK</button><button class="btn g" id="a-plug">ชาร์จ</button><button class="btn g" id="a-mdl" style="grid-column:1/3"></button></div><p>ใช้ข้อมูลสุ่มทดสอบหน้าจอ ปิดอยู่จะใช้ข้อมูลจริง</p></section>
+  <section><h3>เชื่อมต่อ ESP32</h3><input id="ws" placeholder="ws://192.168.4.1:81"><button class="btn" id="a-ws">บันทึกที่อยู่</button><p>รับ JSON ทาง WebSocket เช่น {"rpm":3200,"tps":12,"ect":85,"iat":34,"map":45,"bv":13.9,"inj":2.1,"dtc":["P0217"]}</p></section>
+  <section><h3>Google Maps</h3><input id="gk" placeholder="API key (ไม่ใส่ก็ได้)"><button class="btn" id="a-gk">บันทึกคีย์</button><p>ไม่มีคีย์ = แผนที่แบบฝัง มีคีย์ = เส้นทางสดและหมุดบอกทิศ</p></section>
   <section><h3>เปลี่ยนรหัสผ่าน</h3><input id="np" type="password" inputmode="numeric" maxlength="6" placeholder="ตัวเลข 2-6 หลัก"><button class="btn" id="a-pin">บันทึกรหัส</button><p id="a-msg"></p></section>
   <section><h3>ข้อมูลทริป</h3><button class="btn g" id="a-clr">ลบทริปทั้งหมด</button><p id="a-cm"></p></section>
   <section><h3>ระบบ</h3><div class="row"><span>เวอร์ชัน</span><b>2.0</b></div><div class="row"><span>ข้อมูล</span><b class="wn">จำลอง</b></div><button class="btn" id="a-out">ล็อกผู้ดูแล</button></section>
@@ -264,7 +269,7 @@ var sh=$("sh"),LEDS=12;for(i=0;i<LEDS;i++)sh.appendChild(document.createElement(
 window.ECU={rl:function(v){if(v==null)return RL;RL=v;$("red").setAttribute("d",arc(A0+SW*RL/MAX,A0+SW,R));var c=0,j=0;[].forEach.call(tk.children,function(e){if(e.tagName=="line"){j=c++;e.setAttribute("stroke",j*250>=RL?"#ff2a3d":j%4==0?"#eef2f7":"#556")}else e.setAttribute("fill",j*250>=RL?"#ff2a3d":"#9aa5b6")})}};
 try{var q=+localStorage.getItem("ecuRL");if(q>=7000&&q<=10000)ECU.rl(q)}catch(e){}
 
-var on=false,mode="idle",chg=false,soc=82,trip=0,lat=13.7563,lon=100.5018,hdg=45,rpm=0,spd=0,ect=30,iat=30,tps=0,tick=0,last=Date.now();
+var T=false,G={t:0,sat:0,cn:[],acc:999,alt:0,spd:0},E={t:0},ws=null,gmap,mk,pl,gst=0,gfail=false,gkey="",dmT=0,emb=null,embT=0,embP=null,on=false,mode="idle",chg=false,soc=82,trip=0,lat=13.7563,lon=100.5018,hdg=45,rpm=0,spd=0,ect=30,iat=30,tps=0,tick=0,last=Date.now();
 var P={idle:{r:1500,s:0,t:2},cruise:{r:5200,s:55,t:18},rev:{r:9200,s:100,t:85}};
 var gearsAt=[0,14,30,48];
 function lerp(a,b,k){return a+(b-a)*k}function rn(a){return (Math.random()-.5)*a}
@@ -276,35 +281,38 @@ function ez(a,b,k){return a+(b-a)*(1-Math.exp(-k*DT))}
 function draw(){
   var n=Date.now();DT=Math.min((n-last)/1000,.1);last=n;tick++;
   if(n-lastSim>110){lastSim=n;var p=P[mode];
-    tR=on?p.r+rn(mode=="rev"?500:120):0;tS=on?p.s+rn(2):0;tT=on?p.t+rn(3):0;
-    if(on)hdg=(hdg+rn(5)+360)%360}
+    if(T){tR=on?p.r+rn(mode=="rev"?500:120):0;tS=on?p.s+rn(2):0;tT=on?p.t+rn(3):0;if(on)hdg=(hdg+rn(5)+360)%360}
+    else{var oe=on&&n-E.t<3000;tR=oe?(E.rpm||0):0;tT=oe?(E.tps||0):0;tS=n-G.t<3000?G.spd:0}}
   if(n<sweep){var up=(sweep-n)>600;tR=up?MAX:1500;tS=up?110:0}
   rpm=ez(rpm,tR,on?6:4);spd=ez(spd,tS,on?1.6:3);tps=ez(tps,tT,on?8:5);
-  if(on){ect=ez(ect,mode=="idle"?88:mode=="cruise"?92:101,.03)+rn(.02);iat=ez(iat,38+tps*.2,.1);
+  if(!T)trip+=spd/3600*DT;
+  if(T&&on){ect=ez(ect,mode=="idle"?88:mode=="cruise"?92:101,.03)+rn(.02);iat=ez(iat,38+tps*.2,.1);
     trip+=spd/3600*DT;lat+=Math.cos(hdg*Math.PI/180)*spd*2.5e-6*DT;lon+=Math.sin(hdg*Math.PI/180)*spd*2.5e-6*DT}
   soc=Math.max(5,Math.min(100,soc+(chg?.04:(on?-.015:0))*DT));
-  var r=Math.round(rpm);S("rpm",r);S("spd",Math.round(spd));var g=on?gearOf(spd):"–";if(g!==lastG){lastG=g;var ge=$("gear");ge.textContent=g;ge.classList.remove("pop");void ge.offsetWidth;ge.classList.add("pop")}
+  var r=Math.round(rpm);S("rpm",r);S("spd",Math.round(spd));var g=T?(on?gearOf(spd):"–"):(on&&n-E.t<3000&&E.gear!=null?E.gear:"–");if(g!==lastG){lastG=g;var ge=$("gear");ge.textContent=g;ge.classList.remove("pop");void ge.offsetWidth;ge.classList.add("pop")}
   $("pg").style.strokeDashoffset=len*(1-Math.min(r,MAX)/MAX);
   $("nd").setAttribute("transform","rotate("+(A0+SW*Math.min(r,MAX)/MAX-270)+" 150 150)");
   var lit=on?Math.round(Math.max(0,(r-4000)/(RL+300-4000))*LEDS):0,flash=r>RL+250&&(Math.floor(n/70)%2==0);TCH.classList.toggle("red",r>RL);
   sh.className="sh"+(flash?" f":"");
   for(i=0;i<LEDS;i++)sh.children[i].className=(!flash&&i<lit)?(i<LEDS*.4?"l":i<LEDS*.75?"y":"r"):"";
-  if(tick%6==0){S("tps",Math.round(tps));S("ect",Math.round(ect));S("iat",Math.round(iat));
-  var mp=on?30+tps*.9+rn(2):0;S("map",Math.round(mp));
-  S("bv",on?(14.1+rn(.2)).toFixed(1):"0.0");S("inj",on?(1.6+tps*.07+rn(.1)).toFixed(1):"0.0");
-  B("tpsb",tps);B("ectb",(ect-40)/80*100);B("iatb",iat/80*100);B("mapb",mp);
-  $("dtc").innerHTML=!on?"—":ect>97?'<span class="wn">P0217 ENGINE OVERTEMP</span>':'<span class="ok">NO FAULT CODES</span>';
-  S("gs",Math.round(spd));S("lat",on?lat.toFixed(5):"—");S("lon",on?lon.toFixed(5):"—");
-  S("hdg",on?Math.round(hdg)+"°":"—");S("alt",on?Math.round(12+rn(1))+" m":"—");S("sat",on?9+((tick>>5)%3):"—");S("trip",trip.toFixed(1));
-  S("soc",Math.round(soc));S("bvv",(3.3+soc/100*.9).toFixed(2)+"V");B("socb",soc);
-  S("chg",chg?"CHARGING":"IDLE");S("eta",chg?"—":(soc/100*1500/170).toFixed(1)+" H");
-  S("r5",on?"5.02 V":"0 V");S("r5b",chg||!on?"STANDBY":"5.05 V");
-  S("esp",on?"ONLINE":"OFFLINE");S("kl",on?"LINKED":"NO DATA");S("gm",on?"3D FIX":"OFF");S("lcd",on?"ON":"OFF");
-  S("rs",on?Math.round(-55+rn(8))+"dBm":"");
+  if(tick%6==0){var ok=T?on:(on&&n-E.t<3000),Q=function(v){return ok?Math.round(v):"--"};
+  if(!T&&ok){if(E.ect!=null)ect=E.ect;if(E.iat!=null)iat=E.iat}
+  S("tps",Q(tps));S("ect",Q(ect));S("iat",Q(iat));
+  var mp=T?(on?30+tps*.9+rn(2):0):(ok&&E.map||0);S("map",Q(mp));
+  S("bv",T?(on?(14.1+rn(.2)).toFixed(1):"0.0"):(ok&&E.bv!=null?(+E.bv).toFixed(1):"--"));
+  S("inj",T?(on?(1.6+tps*.07+rn(.1)).toFixed(1):"0.0"):(ok&&E.inj!=null?(+E.inj).toFixed(1):"--"));
+  B("tpsb",ok?tps:0);B("ectb",ok?(ect-40)/80*100:0);B("iatb",ok?iat/80*100:0);B("mapb",ok?mp:0);
+  $("dtc").innerHTML=!ok?"—":T?(ect>97?'<span class="wn">P0217 ENGINE OVERTEMP</span>':'<span class="ok">NO FAULT CODES</span>'):(E.dtc&&E.dtc.length?'<span class="bd">'+E.dtc.join("  ")+'</span>':'<span class="ok">NO FAULT CODES</span>');
+  S("gs",Math.round(spd));S("trip",trip.toFixed(1));
+  S("soc",T?Math.round(soc):(ok&&E.soc!=null?Math.round(E.soc):"—"));S("bvv",T?(3.3+soc/100*.9).toFixed(2)+"V":"");B("socb",T?soc:ok&&E.soc||0);
+  S("chg",T?(chg?"CHARGING":"IDLE"):"—");S("eta",T?(chg?"—":(soc/100*1500/170).toFixed(1)+" H"):"—");
+  S("r5",T?(on?"5.02 V":"0 V"):(ok&&E.v5!=null?(+E.v5).toFixed(2)+" V":"—"));S("r5b",T?(chg||!on?"STANDBY":"5.05 V"):"—");
+  S("esp",on?"ONLINE":"OFFLINE");S("kl",T?(on?"LINKED":"NO DATA"):(ok&&E.kl!==false?"LINKED":"NO DATA"));S("gm",T?(on?"3D FIX":"OFF"):(n-G.t<5000?"FIX":"OFF"));S("lcd",T?(on?"ON":"OFF"):"—");
+  S("rs",T&&on?Math.round(-55+rn(8))+"dBm":"");
   slow();}
 }
 
-var SEN=[["RPM","#ff2a3d",0,10000,function(){return rpm}],["SPEED","#19e3ff",0,120,function(){return spd}],["COOLANT","#ff8a1f",40,120,function(){return ect}],["THROTTLE","#32ff8a",0,100,function(){return tps}],["MAP kPa","#b36bff",0,110,function(){return on?30+tps*.9:0}],["BATTERY V","#ffe14a",10,15,function(){return on?14.1+rn(.2):10}]],
+var SEN=[["RPM","#ff2a3d",0,10000,function(){return rpm}],["SPEED","#19e3ff",0,120,function(){return spd}],["COOLANT","#ff8a1f",40,120,function(){return ect}],["THROTTLE","#32ff8a",0,100,function(){return tps}],["MAP kPa","#b36bff",0,110,function(){return T?(on?30+tps*.9:0):(E.map||0)}],["BATTERY V","#ffe14a",10,15,function(){return T?(on?14.1+rn(.2):10):(E.bv||10)}]],
  H=SEN.map(function(){return []}),HN=150,frz=false,lastH=0,fixT=0,ls=Date.now(),lastR=0,rec=false,cur=[],recD=0,recT0=0,mx=0,mrp=0,trips=[],view=-1,tab="drive",
  SB=[.55,.8,.4,.9,.65,.5,.75,.35,.85,.6,.45,.7];
 try{trips=JSON.parse(localStorage.getItem("ecuTrips")||"[]")}catch(e){}
@@ -323,19 +331,26 @@ function gfx(){var cs=document.querySelectorAll(".gc");for(var i=0;i<cs.length;i
  x.beginPath();for(var j=0;j<h.length;j++){var px=w*(j+HN-h.length)/(HN-1),py=ht-2-(ht-6)*Math.max(0,Math.min(1,(h[j]-s[2])/(s[3]-s[2])));j?x.lineTo(px,py):x.moveTo(px,py)}
  x.strokeStyle=s[1];x.lineWidth=2;x.lineJoin="round";x.shadowColor=s[1];x.shadowBlur=6;x.stroke();x.shadowBlur=0;
  x.lineTo(w,ht);x.lineTo(w*(HN-h.length)/(HN-1),ht);x.globalAlpha=.15;x.fillStyle=s[1];x.fill();x.globalAlpha=1}}
-function drawMap(){var z=size($("mapc"));if(!z)return;var x=z[0],w=z[1],ht=z[2],i;
- x.strokeStyle="#161c27";x.lineWidth=1;for(i=0;i<w;i+=30){x.beginPath();x.moveTo(i,0);x.lineTo(i,ht);x.stroke()}for(i=0;i<ht;i+=30){x.beginPath();x.moveTo(0,i);x.lineTo(w,i);x.stroke()}
- var pts=view>=0&&trips[view]?trips[view].pts:cur;
- if(pts.length<2){x.fillStyle="#7d8798";x.font="11px Orbitron,sans-serif";x.textAlign="center";x.fillText(pts.length?"RECORDING...":"NO TRACK · PRESS REC",w/2,ht/2);return}
- var a=1e9,b=-1e9,c1=1e9,d=-1e9,k=Math.cos(pts[0][0]*Math.PI/180);
- pts.forEach(function(p){a=Math.min(a,p[0]);b=Math.max(b,p[0]);c1=Math.min(c1,p[1]);d=Math.max(d,p[1])});
- var sx=(d-c1)*k||1e-5,sy=(b-a)||1e-5,sc=Math.min((w-50)/sx,(ht-50)/sy),ox=(w-sx*sc)/2,oy=(ht-sy*sc)/2;
- function P2(p){return [ox+(p[1]-c1)*k*sc,ht-oy-(p[0]-a)*sc]}
- x.lineWidth=3;x.lineCap="round";
- for(i=1;i<pts.length;i++){var u=P2(pts[i-1]),v=P2(pts[i]),t=Math.min(1,pts[i][2]/110);x.strokeStyle="hsl("+(190-190*t)+",100%,55%)";x.beginPath();x.moveTo(u[0],u[1]);x.lineTo(v[0],v[1]);x.stroke()}
- var s0=P2(pts[0]),e=P2(pts[pts.length-1]);
- x.fillStyle="#32ff8a";x.beginPath();x.arc(s0[0],s0[1],5,0,7);x.fill();
- x.fillStyle="#ff2a3d";x.shadowColor="#ff2a3d";x.shadowBlur=12;x.beginPath();x.arc(e[0],e[1],6+2*Math.sin(Date.now()/200),0,7);x.fill();x.shadowBlur=0}
+try{gkey=localStorage.getItem("ecuGk")||""}catch(e){}
+var DK=[{elementType:"geometry",stylers:[{color:"#0b0e14"}]},{elementType:"labels.text.fill",stylers:[{color:"#9aa5b6"}]},{elementType:"labels.text.stroke",stylers:[{color:"#0b0e14"}]},{featureType:"road",elementType:"geometry",stylers:[{color:"#2a3140"}]},{featureType:"water",elementType:"geometry",stylers:[{color:"#06202a"}]},{featureType:"poi",stylers:[{visibility:"off"}]}];
+window.gm_authFailure=function(){gfail=true;gmap=null;S("recmsg","Google Maps API key ใช้ไม่ได้ ตรวจสอบคีย์ในหน้า Admin");drawMap()};
+function gload(){if(gst||!gkey||gfail)return;gst=1;window.__gm=function(){gst=2;drawMap()};var s=document.createElement("script");s.src="https://maps.googleapis.com/maps/api/js?key="+encodeURIComponent(gkey)+"&callback=__gm&language=th";s.onerror=function(){gfail=true;drawMap()};document.head.appendChild(s)}
+function drawMap(){
+ var box=$("mapc"),pts=view>=0&&trips[view]?trips[view].pts:cur,fix=T?on:(G.t&&Date.now()-G.t<5000);
+ if(gkey&&!gfail){
+  if(gst<2){gload();box.textContent="กำลังโหลด Google Maps…";return}
+  if(!gmap){box.textContent="";gmap=new google.maps.Map(box,{center:{lat:lat,lng:lon},zoom:17,disableDefaultUI:true,zoomControl:true,gestureHandling:"greedy",styles:DK});
+   mk=new google.maps.Marker({map:gmap,icon:{path:google.maps.SymbolPath.FORWARD_CLOSED_ARROW,scale:6,fillColor:"#ff2a3d",fillOpacity:1,strokeColor:"#fff",strokeWeight:1.5,rotation:0}});
+   pl=new google.maps.Polyline({map:gmap,strokeColor:"#19e3ff",strokeWeight:5})}
+  pl.setPath(pts.map(function(p){return {lat:p[0],lng:p[1]}}));
+  if(view<0){if(fix){var q={lat:lat,lng:lon},ic=mk.getIcon();ic.rotation=hdg;mk.setIcon(ic);mk.setPosition(q);gmap.panTo(q)}}
+  else if(pts.length>1){var bd=new google.maps.LatLngBounds();pts.forEach(function(p){bd.extend({lat:p[0],lng:p[1]})});gmap.fitBounds(bd)}
+  return}
+ var u=null;
+ if(view>=0&&pts.length>1){var a=pts[0],z=pts[pts.length-1];embP=null;u="https://maps.google.com/maps?saddr="+a[0]+","+a[1]+"&daddr="+z[0]+","+z[1]+"&hl=th&output=embed"}
+ else if(fix){var dm=embP?Math.hypot((lat-embP[0])*111e3,(lon-embP[1])*111e3*Math.cos(lat*Math.PI/180)):1e9;if(dm>30||(Date.now()-embT>20000&&dm>5)){embP=[lat,lon];embT=Date.now();u="https://maps.google.com/maps?q="+lat+","+lon+"&z=17&hl=th&output=embed"}}
+ else if(!emb||!box.contains(emb)){box.innerHTML='<div class="nt" style="padding:20px">รอสัญญาณ GPS…</div>';return}
+ if(u){if(!emb||!box.contains(emb)){box.innerHTML="";emb=document.createElement("iframe");emb.style.cssText="width:100%;height:100%;border:0";box.appendChild(emb)}emb.src=u}}
 function gm(p){var n=p.length,w=[],i;for(i=1;i<6;i++){var q=p[Math.floor(n*i/6)];w.push(q[0].toFixed(5)+","+q[1].toFixed(5))}
  var a=p[0],z=p[n-1];return "https://www.google.com/maps/dir/?api=1&origin="+a[0].toFixed(5)+","+a[1].toFixed(5)+"&destination="+z[0].toFixed(5)+","+z[1].toFixed(5)+"&waypoints="+encodeURIComponent(w.join("|"))}
 function renderTrips(){$("trl").innerHTML=trips.length?trips.map(function(t,i){
@@ -346,19 +361,19 @@ function stopRec(){rec=false;S("rec","● REC");$("rec").className="btn";
  cur=[];renderTrips();drawMap()}
 function slow(){var n=Date.now(),d=Math.min((n-ls)/1000,.5),i;ls=n;
  if(on)fixT+=d;else fixT=0;
- var fx=!on?0:fixT<3?1:fixT<7?2:3,sats=on?Math.min(11,Math.floor(fixT*1.8)+(fixT>.3?1:0)):0;
+ var fx,sats;if(T){fx=!on?0:fixT<3?1:fixT<7?2:3;sats=on?Math.min(11,Math.floor(fixT*1.8)+(fixT>.3?1:0)):0}else{fx=!G.t||n-G.t>5000?0:G.acc<=25?3:G.acc<=80?2:1;sats=fx?G.sat:0;fixT=fx==3?99:0}
  S("fx",["NO SIGNAL","SEARCHING…","2D FIX","3D FIX"][fx]);$("fx").className="v "+(fx==3?"ok":fx?"wn":"bd");
- S("sat",on?sats:"—");S("lat",fx>=2?lat.toFixed(5):"—");S("lon",fx>=2?lon.toFixed(5):"—");S("hdg",fx>=2?Math.round(hdg)+"°":"—");S("alt",fx>=2?Math.round(12+rn(1))+" m":"—");
- var bs=$("sb").children;for(i=0;i<12;i++){bs[i].style.height=(i<sats?SB[i]*100:8)+"%";bs[i].style.background=i<sats?(fx>=2?"#32ff8a":"#ff8a1f"):""}
- if(on&&!frz&&n-lastH>=200){lastH=n;SEN.forEach(function(s,i){H[i].push(s[4]());if(H[i].length>HN)H[i].shift()})}
- if(rec&&!on)stopRec();
+ S("sat",(T?on:fx)?sats:"—");S("lat",fx>=2?lat.toFixed(5):"—");S("lon",fx>=2?lon.toFixed(5):"—");S("hdg",fx>=2?Math.round(hdg)+"°":"—");S("alt",fx>=2?Math.round(T?12+rn(1):G.alt)+" m":"—");
+ var bs=$("sb").children;for(i=0;i<12;i++){bs[i].style.height=(i<sats?(T?SB[i]:Math.min(1,(G.cn[i]||25)/50))*100:8)+"%";bs[i].style.background=i<sats?(fx>=2?"#32ff8a":"#ff8a1f"):""}
+ if((on||!T)&&!frz&&n-lastH>=200){lastH=n;SEN.forEach(function(s,i){H[i].push(s[4]());if(H[i].length>HN)H[i].shift()})}
+ if(rec&&T&&!on)stopRec();
  if(rec){if(n-lastR>=1000){lastR=n;if(fx==3){cur.push([lat,lon,spd,rpm]);recD+=spd/3600;mx=Math.max(mx,spd);mrp=Math.max(mrp,rpm)}}
   var t=(n-recT0)/1000;S("rd",recD.toFixed(2));S("rt",fmt(t));S("ra",t>5?Math.round(recD/t*3600):0);S("rm",Math.round(mx))}
  $("cur").href="https://www.google.com/maps/search/?api=1&query="+lat.toFixed(5)+","+lon.toFixed(5);
  if(tab=="graph"){for(i=0;i<SEN.length;i++){var h=H[i],l=h.length?h[h.length-1]:0;S("gv"+i,i==5?l.toFixed(1):Math.round(l))}gfx()}
- if(tab=="map")drawMap()}
+ if(tab=="map"&&n-dmT>1000){dmT=n;drawMap()}}
 $("rec").onclick=function(){if(rec){stopRec();return}
- if(!on){S("recmsg","กด CONNECT ก่อน");return}
+ if(T&&!on){S("recmsg","กด CONNECT ก่อน");return}
  if(fixT<7){S("recmsg","รอ GPS จับสัญญาณ 3D FIX ก่อน");return}
  S("recmsg","");rec=true;cur=[];recD=mx=mrp=0;recT0=lastR=Date.now();view=-1;S("rec","■ STOP & SAVE");this.className="btn g";renderTrips()};
 $("live").onclick=function(){view=-1;renderTrips();drawMap()};
@@ -369,7 +384,14 @@ $("trl").onclick=function(e){var v=e.target.dataset.v,x=e.target.dataset.x;
  if(x!=null){e.preventDefault();trips.splice(+x,1);if(view>=trips.length)view=-1;sv();renderTrips();drawMap()}};
 renderTrips();
 function setOn(c){on=c;if(c)sweep=Date.now()+1300;$("link").className="st"+(c?" on":"");S("lt",c?"LINKED":"OFFLINE");S("conn",c?"DISCONNECT":"CONNECT");$("conn").className="btn"+(c?" g":"")}
-$("conn").onclick=function(){if(on){setOn(false);return}S("conn","...");setTimeout(function(){setOn(true)},800)};
+$("conn").onclick=function(){if(T){if(on){setOn(false);return}S("conn","...");setTimeout(function(){setOn(true)},800);return}
+ if(ws){wsx();return}S("conn","...");var u="ws://192.168.4.1:81";try{u=localStorage.getItem("ecuWs")||u;ws=new WebSocket(u)}catch(e){ws=null;S("conn","CONNECT");return}
+ ws.onopen=function(){setOn(true)};ws.onmessage=function(m){try{E=JSON.parse(m.data);E.t=Date.now()}catch(e){}};ws.onclose=ws.onerror=function(){ws=null;E={t:0};setOn(false)}};
+function wsx(){if(ws){ws.onclose=null;ws.onerror=null;ws.close();ws=null}E={t:0};setOn(false)}
+ECU.gps=function(o){if(T)return;G.t=Date.now();G.spd=o.spd;G.acc=o.acc;G.alt=o.alt;lat=o.lat;lon=o.lon;if(o.hdg>=0&&o.spd>2)hdg=o.hdg};
+ECU.sat=function(u,c){G.sat=u;G.cn=c};
+ECU.test=function(v){if(v==null)return T;wsx();T=!!v;document.body.classList.toggle("test",T);S("ntx",T?"โหมดทดลอง · ข้อมูลสุ่ม ไม่ใช่ค่าจากรถจริง":"ข้อมูลจริง · GPS จากมือถือ")};
+S("ntx","ข้อมูลจริง · GPS จากมือถือ");
 $("mode").onclick=function(e){var m=e.target.dataset.m;if(!m)return;mode=m;[].forEach.call(this.children,function(b){b.className=b.dataset.m==m?"a":""})};
 var mdl=125;$("mdl").onclick=function(){mdl=mdl==125?110:125;P.rev.r=mdl==125?9200:8800;P.rev.s=mdl==125?100:90;S("mdl","MODEL: WAVE "+mdl+"i");S("lg","WAVE"+mdl+"i")};
 $("plug").onclick=function(){chg=!chg;S("plug",chg?"UNPLUG CHARGER":"PLUG IN CHARGER")};
@@ -419,6 +441,12 @@ sw.onclick=function(e){var c=e.target.dataset.c;if(!c)return;root.style.setPrope
  [].forEach.call(sw.children,function(b){b.className=b.dataset.c==c?"a":""})};
 $("rl").oninput=function(){var v=+this.value;ECU.rl(v);$("rv").textContent=v+" rpm";try{localStorage.setItem("ecuRL",v)}catch(x){}};
 $("a-mdl").onclick=function(){$("mdl").click();mt()};
+function tm(){$("a-test").textContent=ECU.test()?"ปิดโหมดทดลอง":"เปิดโหมดทดลอง"}tm();
+$("a-test").onclick=function(){ECU.test(!ECU.test());tm()};
+[["a-idle","idle"],["a-cru","cruise"],["a-atk","rev"]].forEach(function(a){$(a[0]).onclick=function(){document.querySelector('#mode [data-m="'+a[1]+'"]').click()}});
+try{$("ws").value=localStorage.getItem("ecuWs")||"";$("gk").value=localStorage.getItem("ecuGk")||""}catch(e){}
+$("a-ws").onclick=function(){try{localStorage.setItem("ecuWs",$("ws").value.trim())}catch(x){}};
+$("a-gk").onclick=function(){try{localStorage.setItem("ecuGk",$("gk").value.trim())}catch(x){}location.reload()};
 $("a-plug").onclick=function(){$("plug").click()};
 $("a-pin").onclick=function(){var v=$("np").value,m=$("a-msg");if(!/^\d{2,6}$/.test(v)){m.textContent="รหัสต้องเป็นตัวเลข 2-6 หลัก";m.className="bd";return}
  try{localStorage.setItem("ecuPin",v)}catch(x){}pin=v;$("np").value="";m.textContent="บันทึกรหัสใหม่แล้ว";m.className="ok"};
