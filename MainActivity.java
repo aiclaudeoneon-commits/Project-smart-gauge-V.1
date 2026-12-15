@@ -6,6 +6,8 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Message;
 import android.Manifest;
+import android.app.AlertDialog;
+import android.provider.Settings;
 import android.content.pm.PackageManager;
 import android.location.GnssStatus;
 import android.location.Location;
@@ -41,6 +43,7 @@ public class MainActivity extends Activity {
         s.setSupportMultipleWindows(true);
         s.setJavaScriptCanOpenWindowsAutomatically(true);
         w.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView v, String u) { if (lk != null) push(lk); }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 return open(r.getUrl());
             }
@@ -60,20 +63,21 @@ public class MainActivity extends Activity {
             }
         });
         w.loadUrl("file:///android_asset/index.html");
-        startGps();
     }
 
     // ---- real GPS from the phone, pushed into the page ----
-    LocationManager lm; boolean gpsOn = false;
+    LocationManager lm; boolean gpsOn = false, permBusy = false; Location lk; AlertDialog dlg;
     void js(final String s) { if (w != null) w.post(new Runnable() { public void run() { w.evaluateJavascript(s, null); } }); }
+    void push(Location l) {
+        long age = Math.max(0, System.currentTimeMillis() - l.getTime());
+        js("ECU.gps({lat:" + l.getLatitude() + ",lon:" + l.getLongitude() + ",spd:" + (l.hasSpeed() ? l.getSpeed() * 3.6 : 0)
+            + ",hdg:" + (l.hasBearing() ? l.getBearing() : -1) + ",alt:" + (l.hasAltitude() ? l.getAltitude() : 0)
+            + ",acc:" + (l.hasAccuracy() ? l.getAccuracy() : 999) + ",age:" + age + "})");
+    }
     final LocationListener locL = new LocationListener() {
-        public void onLocationChanged(Location l) {
-            js("ECU.gps({lat:" + l.getLatitude() + ",lon:" + l.getLongitude() + ",spd:" + (l.hasSpeed() ? l.getSpeed() * 3.6 : 0)
-                + ",hdg:" + (l.hasBearing() ? l.getBearing() : -1) + ",alt:" + (l.hasAltitude() ? l.getAltitude() : 0)
-                + ",acc:" + (l.hasAccuracy() ? l.getAccuracy() : 999) + "})");
-        }
-        public void onProviderEnabled(String p) {}
-        public void onProviderDisabled(String p) {}
+        public void onLocationChanged(Location l) { lk = l; push(l); }
+        public void onProviderEnabled(String p) { startGps(); }
+        public void onProviderDisabled(String p) { gate("กรุณาเปิดตำแหน่ง (GPS) ในการตั้งค่าเครื่อง", new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)); }
         public void onStatusChanged(String p, int s, Bundle b) {}
     };
     final GnssStatus.Callback gnss = new GnssStatus.Callback() {
@@ -86,23 +90,49 @@ public class MainActivity extends Activity {
             js("ECU.sat(" + used + "," + b + "])");
         }
     };
+    // the app cannot run without location: this dialog cannot be dismissed, and is checked again on every return to the app
+    void gate(String msg, final Intent it) {
+        if (dlg != null && dlg.isShowing()) return;
+        dlg = new AlertDialog.Builder(this).setTitle("ต้องเปิดตำแหน่ง").setMessage(msg).setCancelable(false)
+            .setPositiveButton("ไปที่การตั้งค่า", new android.content.DialogInterface.OnClickListener() {
+                public void onClick(android.content.DialogInterface d, int i) { try { startActivity(it); } catch (Exception e) { } }
+            }).create();
+        dlg.show();
+    }
     void startGps() {
-        if (gpsOn) return;
+        if (permBusy) return;
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, 1);
+            if (!permAsked) { permAsked = true; permBusy = true;
+                requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, 1); return; }
+            gate("ต้องอนุญาตตำแหน่งแบบแม่นยำ เพื่อวัดความเร็วและแสดงแผนที่ ไปที่ สิทธิ์ > ตำแหน่ง แล้วเลือก อนุญาต",
+                new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
             return;
         }
+        lm = (LocationManager) getSystemService(LOCATION_SERVICE);
+        if (!lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+            gate("กรุณาเปิดตำแหน่ง (GPS) ในการตั้งค่าเครื่อง แล้วกลับมาที่แอป", new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));
+            return;
+        }
+        if (dlg != null && dlg.isShowing()) dlg.dismiss();
+        if (gpsOn) return;
         try {
-            lm = (LocationManager) getSystemService(LOCATION_SERVICE);
+            for (String p : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER}) {
+                Location l = lm.getLastKnownLocation(p);
+                if (l != null && (lk == null || l.getTime() > lk.getTime())) lk = l;
+            }
+            if (lk != null) push(lk);
             lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, locL);
             lm.registerGnssStatusCallback(gnss, new Handler(Looper.getMainLooper()));
             gpsOn = true;
         } catch (Exception e) { }
     }
-    @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { startGps(); }
+    boolean permAsked = false;
+    @Override protected void onResume() { super.onResume(); startGps(); }
+    @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { permBusy = false; startGps(); }
     @Override protected void onDestroy() {
         super.onDestroy();
         if (lm != null) { try { lm.removeUpdates(locL); lm.unregisterGnssStatusCallback(gnss); } catch (Exception e) { } }
+        gpsOn = false;
     }
 
     // Links to Google Maps (and any web link) open in the phone's own app
